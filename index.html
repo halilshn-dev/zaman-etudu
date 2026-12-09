@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f172a">
+<title>Zaman Etüdü</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--bg:#0f172a;--panel:#1e293b;--line:#334155;--txt:#f1f5f9;--mut:#94a3b8;--acc:#22c55e;--acc2:#3b82f6;--warn:#f59e0b;--bad:#ef4444}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,Roboto,Arial,sans-serif;overscroll-behavior:none}
+button{font:inherit;color:inherit;border:0;border-radius:12px;background:var(--panel);padding:10px 14px;cursor:pointer}
+button:active{filter:brightness(1.25)}
+button:disabled{opacity:.4}
+input{font:inherit;color:var(--txt);background:#0b1220;border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
+.screen{display:none;height:100dvh;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.screen.on{display:flex}
+.bar{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line)}
+.bar .t{flex:1;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar button{padding:8px 12px;font-size:14px}
+.pad{padding:16px;overflow:auto}
+h1{font-size:22px;margin:4px 0 6px}
+.mut{color:var(--mut);font-size:14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chips button{background:var(--panel);border:1px solid var(--line)}
+.primary{background:var(--acc);color:#04210f;font-weight:800}
+.blue{background:var(--acc2);color:#fff;font-weight:700}
+.danger{background:#3b1d1d;color:#fca5a5}
+/* study */
+#vidwrap{position:relative;flex:0 0 36%;background:#000;min-height:0}
+#cam{width:100%;height:100%;object-fit:cover;display:block}
+#rec{position:absolute;top:8px;left:8px;background:#000a;border-radius:20px;padding:4px 10px;font-size:13px;display:none;align-items:center;gap:6px}
+#rec i{width:10px;height:10px;border-radius:50%;background:var(--bad);animation:bl 1s infinite}
+@keyframes bl{50%{opacity:.2}}
+#flip{position:absolute;top:8px;right:8px;background:#000a;padding:6px 10px;font-size:13px}
+#camerr{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:20px;color:#fca5a5;background:#000}
+.set{display:flex;gap:8px;align-items:center;padding:8px 10px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border-radius:0;background:transparent;padding:8px 12px;font-size:14px}
+.seg button.on{background:var(--acc2);color:#fff;font-weight:700}
+.step{display:flex;align-items:center;gap:4px;font-size:14px}
+.step button{padding:4px 12px;font-size:18px;line-height:1.2}
+.step b{min-width:26px;text-align:center;font-size:17px}
+.timer{text-align:center;padding:6px 0 0}
+#tm{font-variant-numeric:tabular-nums;font-size:52px;font-weight:800;letter-spacing:1px;line-height:1.1}
+#lp{color:var(--mut);font-size:15px;font-variant-numeric:tabular-nums}
+#laps{flex:1;overflow:auto;padding:4px 12px;min-height:0}
+.lap{display:flex;justify-content:space-between;padding:7px 4px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.lap span:first-child{color:var(--mut)}
+.ctl{padding:8px 10px 10px;display:grid;gap:8px}
+#big{font-size:26px;padding:20px;border-radius:16px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+/* modal */
+.modal{position:fixed;inset:0;background:#000b;display:none;align-items:flex-end;z-index:10}
+.modal.on{display:flex}
+.sheet{background:var(--panel);width:100%;border-radius:20px 20px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));max-height:90dvh;overflow:auto;display:grid;gap:10px}
+.sheet label{font-size:13px;color:var(--mut);display:block;margin-bottom:4px}
+.sum{background:#0b1220;border-radius:10px;padding:8px 12px;font-size:14px;font-variant-numeric:tabular-nums}
+/* records */
+.rec{background:var(--panel);border-radius:12px;padding:10px 12px;margin-bottom:8px;display:grid;gap:6px}
+.rec .h{display:flex;justify-content:space-between;gap:8px;font-weight:700}
+.rec .s{font-size:13px;color:var(--mut)}
+.rec .b{display:flex;gap:8px}
+.rec .b button{padding:6px 12px;font-size:14px}
+.ok{color:var(--acc)}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#000d;padding:10px 16px;border-radius:20px;font-size:14px;display:none;z-index:20;max-width:90%;text-align:center}
+</style>
+</head>
+<body>
+
+<!-- 1. MODEL -->
+<section id="home" class="screen on">
+  <div class="pad">
+    <h1>Zaman Etüdü</h1>
+    <p class="mut">Amaç: operasyon videosunu çekmek, çevrim sürelerini almak ve Excel'i aynı anda hazırlamak.</p>
+    <label class="mut" for="mname" style="margin-top:14px;display:block">Model adı</label>
+    <input id="mname" placeholder="Örn. Kadın Pantolon 24Y-123" autocomplete="off">
+    <button id="mgo" class="primary" style="width:100%;margin-top:10px;padding:14px">Başla</button>
+    <div id="mlist" style="margin-top:18px"></div>
+  </div>
+</section>
+
+<!-- 2. ETÜT -->
+<section id="study" class="screen">
+  <div class="bar">
+    <button id="back">←</button>
+    <div class="t" id="mt"></div>
+    <button id="goRec">Kayıtlar <span id="rc">0</span></button>
+  </div>
+  <div id="vidwrap">
+    <video id="cam" playsinline muted autoplay></video>
+    <div id="rec"><i></i>KAYIT</div>
+    <button id="flip">Kamerayı çevir</button>
+    <div id="camerr">Kamera açılamadı. Tarayıcı ayarlarından kamera iznini verip sayfayı yenileyin.</div>
+  </div>
+  <div class="set">
+    <div class="seg" id="modeSeg">
+      <button data-m="cycle" class="on">Çevrim</button>
+      <button data-m="batch">Toplu</button>
+    </div>
+    <div class="step" id="batchStep" style="display:none">İş adedi
+      <button id="bm">−</button><b id="bn">10</b><button id="bp">+</button>
+    </div>
+    <div class="step" style="margin-left:auto">Operatör
+      <button id="om">−</button><b id="on">1</b><button id="op">+</button>
+    </div>
+  </div>
+  <div class="timer"><div id="tm">0:00.00</div><div id="lp">&nbsp;</div></div>
+  <div id="laps"></div>
+  <div class="ctl">
+    <button id="big" class="primary">BAŞLAT</button>
+    <div class="row3">
+      <button id="pause" disabled>Duraklat</button>
+      <button id="finish" class="blue" disabled>Bitir</button>
+      <button id="reset" class="danger" disabled>Baştan</button>
+    </div>
+    <button id="undo" style="display:none;padding:6px">Son çevrimi sil</button>
+  </div>
+</section>
+
+<!-- 3. KAYITLAR -->
+<section id="records" class="screen">
+  <div class="bar">
+    <button id="rBack">←</button>
+    <div class="t" id="rt">Kayıtlar</div>
+  </div>
+  <div class="pad" style="flex:1">
+    <div style="display:grid;gap:8px;margin-bottom:14px">
+      <button id="shareNew" class="primary">Gönderilmemişleri paylaş (Excel + videolar)</button>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <button id="shareXl">Excel'i paylaş</button>
+        <button id="dlXl">Excel'i indir</button>
+      </div>
+    </div>
+    <div id="rlist"></div>
+  </div>
+</section>
+
+<!-- KAYDET -->
+<div class="modal" id="saveM"><div class="sheet">
+  <h1 style="margin:0">Videoyu kaydet</h1>
+  <div class="sum" id="sSum"></div>
+  <div><label for="opName">Alt operasyon adı</label>
+    <input id="opName" list="opList" autocomplete="off" placeholder="Örn. Cep ağzı çevirme"><datalist id="opList"></datalist></div>
+  <div><label for="opNo">Operatör no</label><input id="opNo" type="number" min="1" inputmode="numeric"></div>
+  <button id="saveGo" class="primary" style="padding:16px">Kaydet</button>
+  <button id="saveDiscard" class="danger">Kaydetme, sil</button>
+</div></div>
+
+<!-- KAYDEDİLDİ -->
+<div class="modal" id="doneM"><div class="sheet">
+  <h1 style="margin:0" class="ok">Kaydedildi ✓</h1>
+  <div class="mut" id="dSum"></div>
+  <button id="sameOp" class="blue" style="padding:16px">Aynı operasyon, başka operatör</button>
+  <button id="newOp" style="padding:16px">Yeni operasyon</button>
+  <button id="goRec2">Kayıtlar ve paylaşım</button>
+</div></div>
+
+<div id="toast"></div>
+<script src="xlsx.full.min.js"></script>
+<script>
+'use strict';
+/* ---------- yardımcılar ---------- */
+const $=id=>document.getElementById(id);
+const fmt=ms=>{const t=Math.max(0,ms);const m=Math.floor(t/60000),s=Math.floor(t%60000/1000),c=Math.floor(t%1000/10);return m+':'+String(s).padStart(2,'0')+'.'+String(c).padStart(2,'0')};
+const sec=ms=>Math.round(ms/10)/100;                 // ms -> sn (2 hane)
+const safe=s=>String(s).replace(/[\\/:*?"<>|#%&{}~]/g,'-').replace(/\s+/g,' ').trim();
+let toastT;function toast(m){const e=$('toast');e.textContent=m;e.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>e.style.display='none',2600)}
+function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id))}
+const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
+const r2=x=>Math.round(x*100)/100;
+
+/* ---------- depolama (IndexedDB) ---------- */
+const DB=(()=>{let db;
+ const open=()=>new Promise((res,rej)=>{if(db)return res(db);const r=indexedDB.open('zamanetudu',1);
+  r.onupgradeneeded=()=>{const s=r.result.createObjectStore('records',{keyPath:'id',autoIncrement:true});s.createIndex('model','model')};
+  r.onsuccess=()=>{db=r.result;res(db)};r.onerror=()=>rej(r.error)});
+ const tx=async(mode,fn)=>{const d=await open();return new Promise((res,rej)=>{const t=d.transaction('records',mode);const rq=fn(t.objectStore('records'));t.oncomplete=()=>res(rq&&rq.result);t.onerror=()=>rej(t.error)})};
+ return{add:r=>tx('readwrite',s=>s.add(r)),put:r=>tx('readwrite',s=>s.put(r)),del:id=>tx('readwrite',s=>s.delete(id)),
+  byModel:m=>tx('readonly',s=>s.index('model').getAll(m)),count:m=>tx('readonly',s=>s.index('model').count(IDBKeyRange.only(m)))}})();
+const models={get(){try{return JSON.parse(localStorage.getItem('models')||'[]')}catch(e){return[]}},
+ add(m){try{const a=models.get().filter(x=>x!==m);a.unshift(m);localStorage.setItem('models',JSON.stringify(a))}catch(e){}}};
+
+/* ---------- durum ---------- */
+const S={model:null,mode:'cycle',batch:10,operator:1,lastOp:'',facing:'environment',stream:null,mr:null,chunks:[],mime:'',
+ running:false,paused:false,started:false,t0:0,acc:0,lastLap:0,laps:[],raf:0,discard:false,pending:null,wl:null};
+const elapsed=()=>S.acc+(S.running?performance.now()-S.t0:0);
+
+/* ---------- model ekranı ---------- */
+async function renderModels(){
+ const box=$('mlist');box.innerHTML='';const list=models.get();if(!list.length)return;
+ const h=document.createElement('div');h.className='mut';h.textContent='Önceki modeller';box.appendChild(h);
+ const c=document.createElement('div');c.className='chips';box.appendChild(c);
+ for(const m of list){const n=await DB.count(m).catch(()=>0);const b=document.createElement('button');b.textContent=m+' ('+n+')';b.onclick=()=>openModel(m);c.appendChild(b)}
+}
+$('mgo').onclick=()=>{const m=safe($('mname').value);if(!m)return toast('Model adı yaz');openModel(m)};
+$('mname').addEventListener('keydown',e=>{if(e.key==='Enter')$('mgo').click()});
+async function openModel(m){
+ S.model=m;models.add(m);S.lastOp='';S.operator=1;resetTimer(true);
+ $('mt').textContent=m;$('on').textContent=1;show('study');updCount();startCam();
+}
+async function updCount(){$('rc').textContent=await DB.count(S.model).catch(()=>0)}
+$('back').onclick=()=>{if(S.started&&!confirm('Çalışan kayıt silinsin mi?'))return;resetTimer(true);stopCam();show('home');renderModels()};
+
+/* ---------- kamera ---------- */
+async function startCam(){
+ stopCam();$('camerr').style.display='none';
+ try{
+  S.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:S.facing},width:{ideal:1280},height:{ideal:720}},audio:false});
+  $('cam').srcObject=S.stream;
+  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+ }catch(e){$('camerr').style.display='flex'}
+}
+function stopCam(){if(S.stream){S.stream.getTracks().forEach(t=>t.stop());S.stream=null}$('cam').srcObject=null}
+$('flip').onclick=()=>{if(S.started)return toast('Kayıt sırasında çevrilemez');S.facing=S.facing==='environment'?'user':'environment';startCam()};
+async function wakeOn(){try{if(navigator.wakeLock)S.wl=await navigator.wakeLock.request('screen')}catch(e){}}
+function wakeOff(){try{S.wl&&S.wl.release()}catch(e){}S.wl=null}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S.started&&!S.paused)wakeOn()});
+
+/* ---------- ayarlar ---------- */
+function syncSet(){
+ document.querySelectorAll('#modeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.m===S.mode));
+ $('batchStep').style.display=S.mode==='batch'?'flex':'none';
+ $('bn').textContent=S.batch;$('on').textContent=S.operator;
+ const lock=S.started;['om','op','bm','bp'].forEach(i=>$(i).disabled=lock);
+ document.querySelectorAll('#modeSeg button').forEach(b=>b.disabled=lock);
+}
+document.querySelectorAll('#modeSeg button').forEach(b=>b.onclick=()=>{S.mode=b.dataset.m;syncSet()});
+$('bm').onclick=()=>{S.batch=Math.max(2,S.batch-1);syncSet()};$('bp').onclick=()=>{S.batch=Math.min(99,S.batch+1);syncSet()};
+$('om').onclick=()=>{S.operator=Math.max(1,S.operator-1);syncSet()};$('op').onclick=()=>{S.operator=Math.min(99,S.operator+1);syncSet()};
+
+/* ---------- kronometre ---------- */
+function tick(){
+ const e=elapsed();$('tm').textContent=fmt(e);
+ if(S.started)$('lp').textContent='Çevrim '+(S.laps.length+1)+': '+fmt(e-S.lastLap);
+ S.raf=S.running?requestAnimationFrame(tick):0;
+}
+function renderLaps(){
+ const b=$('laps');b.innerHTML='';
+ for(let i=S.laps.length-1;i>=0;i--){
+  const raw=S.laps[i];const d=document.createElement('div');d.className='lap';
+  const a=document.createElement('span'),v=document.createElement('span');
+  if(S.mode==='batch'){a.textContent='Toplu '+(i+1);v.textContent=fmt(raw)+'  →  '+sec(raw/S.batch).toFixed(2)+' sn/iş'}
+  else{a.textContent='Çevrim '+(i+1);v.textContent=sec(raw).toFixed(2)+' sn'}
+  d.append(a,v);b.appendChild(d);
+ }
+ $('undo').style.display=S.laps.length&&S.started?'block':'none';
+}
+function ctlState(){
+ const st=S.started;
+ $('big').textContent=!st?'BAŞLAT':S.paused?'DEVAM':'ÇEVRİM';
+ $('big').className=!st?'primary':S.paused?'blue':'primary';
+ $('pause').disabled=!st||S.paused;$('finish').disabled=!st;$('reset').disabled=!st;
+ $('rec').style.display=st&&!S.paused?'flex':'none';
+ syncSet();
+}
+function pickMime(){for(const m of['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'])if(window.MediaRecorder&&MediaRecorder.isTypeSupported(m))return m;return''}
+function startRec(){
+ S.chunks=[];S.discard=false;S.mime=pickMime();
+ try{S.mr=new MediaRecorder(S.stream,S.mime?{mimeType:S.mime,videoBitsPerSecond:2500000}:{videoBitsPerSecond:2500000})}catch(e){S.mr=null;return}
+ S.mr.ondataavailable=e=>{if(e.data&&e.data.size)S.chunks.push(e.data)};
+ S.mr.start(1000);
+}
+$('big').onclick=()=>{
+ if(!S.started){
+  if(!S.stream)return toast('Kamera hazır değil');
+  S.started=true;S.running=true;S.paused=false;S.acc=0;S.t0=performance.now();S.lastLap=0;S.laps=[];
+  startRec();wakeOn();renderLaps();ctlState();tick();
+ }else if(S.paused){
+  S.paused=false;S.running=true;S.t0=performance.now();try{S.mr&&S.mr.resume()}catch(e){}wakeOn();ctlState();tick();
+ }else{
+  const e=elapsed();S.laps.push(e-S.lastLap);S.lastLap=e;renderLaps();
+  if(navigator.vibrate)navigator.vibrate(30);
+ }
+};
+$('pause').onclick=()=>{
+ if(!S.running)return;S.acc+=performance.now()-S.t0;S.running=false;S.paused=true;
+ try{S.mr&&S.mr.pause()}catch(e){}wakeOff();ctlState();$('tm').textContent=fmt(elapsed());
+};
+$('undo').onclick=()=>{if(!S.laps.length)return;S.laps.pop();S.lastLap=S.laps.reduce((a,b)=>a+b,0);renderLaps()};
+$('reset').onclick=()=>{if(!confirm('Kayıt ve süreler silinsin, baştan başlansın mı?'))return;resetTimer(false)};
+function resetTimer(full){
+ if(S.mr&&S.mr.state!=='inactive'){S.discard=true;try{S.mr.stop()}catch(e){}}
+ S.mr=null;S.running=false;S.paused=false;S.started=false;S.acc=0;S.lastLap=0;S.laps=[];cancelAnimationFrame(S.raf);wakeOff();
+ $('tm').textContent='0:00.00';$('lp').innerHTML='&nbsp;';renderLaps();ctlState();
+}
+$('finish').onclick=()=>{
+ if(!S.started)return;
+ const total=elapsed();
+ if(S.running){S.acc=total;S.running=false}
+ if(!S.laps.length)S.laps.push(total);                       // hiç çevrim basılmadıysa toplam süre tek çevrim
+ const laps=S.laps.slice(),mode=S.mode,batch=S.batch;
+ wakeOff();cancelAnimationFrame(S.raf);$('tm').textContent=fmt(total);
+ const mr=S.mr;
+ const done=new Promise(res=>{if(!mr||mr.state==='inactive')return res();mr.onstop=()=>res();try{mr.stop()}catch(e){res()}});
+ done.then(()=>{
+  const blob=S.chunks.length?new Blob(S.chunks,{type:(S.mime||'video/webm').split(';')[0]}):null;
+  S.pending={laps,mode,batch,blob};openSave();
+ });
+};
+
+/* ---------- kaydet ---------- */
+function valuesOf(p){return p.laps.map(l=>sec(p.mode==='batch'?l/p.batch:l))}
+async function openSave(){
+ const p=S.pending,v=valuesOf(p);
+ $('sSum').textContent=(p.mode==='batch'?'Toplu ('+p.batch+' iş) · ':'')+v.length+' çevrim · Ortalama '+r2(avg(v)).toFixed(2)+' sn'+(p.blob?'':' · (video kaydedilemedi)');
+ const recs=await DB.byModel(S.model).catch(()=>[]);
+ const ops=[...new Set(recs.map(r=>r.op))];$('opList').innerHTML='';ops.forEach(o=>{const x=document.createElement('option');x.value=o;$('opList').appendChild(x)});
+ $('opName').value=S.lastOp;$('opNo').value=S.operator;
+ $('saveM').classList.add('on');setTimeout(()=>{if(!S.lastOp)$('opName').focus()},100);
+}
+$('saveDiscard').onclick=()=>{if(!confirm('Video ve süreler silinsin mi?'))return;S.pending=null;$('saveM').classList.remove('on');resetTimer(false)};
+$('saveGo').onclick=async()=>{
+ const op=safe($('opName').value),no=Math.max(1,parseInt($('opNo').value)||1);
+ if(!op)return toast('Alt operasyon adını yaz');
+ const p=S.pending,v=valuesOf(p);
+ const recs=await DB.byModel(S.model).catch(()=>[]);
+ const ext=p.blob&&p.blob.type.includes('mp4')?'mp4':'webm';
+ let base=safe(S.model)+'_'+op+'_Op'+no,name=base+'.'+ext,k=2;
+ while(recs.some(r=>r.fileName===name)){name=base+'_'+k+'.'+ext;k++}
+ const rec={model:S.model,op,operator:no,mode:p.mode,batch:p.mode==='batch'?p.batch:1,raw:p.laps.map(sec),laps:v,avg:r2(avg(v)),
+  date:new Date().toISOString(),fileName:name,video:p.blob,sent:false};
+ try{await DB.add(rec)}catch(e){return toast('Kaydedilemedi: '+e.message)}
+ S.pending=null;S.lastOp=op;
+ const sameOpRecs=recs.filter(r=>r.op===op).map(r=>r.operator).concat(no);S.nextOperator=Math.max(...sameOpRecs)+1;
+ $('saveM').classList.remove('on');
+ $('dSum').textContent=op+' · Operatör '+no+' · Ort. '+rec.avg.toFixed(2)+' sn'+(p.blob?'':' (video yok)');
+ $('doneM').classList.add('on');resetTimer(false);updCount();
+};
+$('sameOp').onclick=()=>{S.operator=S.nextOperator||S.operator+1;$('doneM').classList.remove('on');syncSet()};
+$('newOp').onclick=()=>{S.lastOp='';S.operator=1;$('doneM').classList.remove('on');syncSet()};
+$('goRec2').onclick=()=>{$('doneM').classList.remove('on');openRecords()};
+
+/* ---------- Excel ---------- */
+async function buildXlsx(model){
+ const recs=(await DB.byModel(model)).sort((a,b)=>a.date<b.date?-1:1);
+ const maxN=Math.max(1,...recs.map(r=>r.laps.length));
+ const head=['Model','Alt Operasyon','Operatör No','Mod','İş Adedi'];
+ for(let i=1;i<=maxN;i++)head.push('Çevrim '+i+' (sn)');
+ head.push('Çevrim Sayısı','Ortalama (sn)','Tarih');
+ const rows=[head];
+ for(const r of recs){
+  const row=[r.model,r.op,r.operator,r.mode==='batch'?'Toplu':'Çevrim',r.mode==='batch'?r.batch:''];
+  for(let i=0;i<maxN;i++)row.push(i<r.laps.length?r.laps[i]:'');
+  row.push(r.laps.length,r.avg,new Date(r.date).toLocaleString('tr-TR'));rows.push(row);
+ }
+ const ws=XLSX.utils.aoa_to_sheet(rows);
+ ws['!cols']=[{wch:22},{wch:26},{wch:12},{wch:8},{wch:9},...Array(maxN).fill({wch:13}),{wch:13},{wch:14},{wch:18}];
+ ws['!freeze']={xSplit:0,ySplit:1};
+ // Özet: operasyon bazında operatörlerin ortalamalarının ortalaması
+ const g={};recs.forEach(r=>{(g[r.op]=g[r.op]||[]).push(r.avg)});
+ const sum=[['Alt Operasyon','Operatör Sayısı','Operatör Ortalamalarının Ortalaması (sn)']];
+ Object.keys(g).forEach(o=>sum.push([o,g[o].length,r2(avg(g[o]))]));
+ const ws2=XLSX.utils.aoa_to_sheet(sum);ws2['!cols']=[{wch:30},{wch:16},{wch:40}];
+ const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Çevrim Süreleri');XLSX.utils.book_append_sheet(wb,ws2,'Özet');
+ const buf=XLSX.write(wb,{type:'array',bookType:'xlsx'});
+ return new File([buf],safe(model)+'_Zaman_Etudu.xlsx',{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+function download(f){const u=URL.createObjectURL(f);const a=document.createElement('a');a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)}
+async function shareFiles(files,title){
+ if(navigator.canShare&&navigator.canShare({files})){
+  try{await navigator.share({files,title});return true}catch(e){if(e.name==='AbortError')return false;toast('Paylaşılamadı, indiriliyor');}
+ }else toast('Paylaşım desteklenmiyor, indiriliyor');
+ files.forEach(download);return true;
+}
+const vfile=r=>new File([r.video],r.fileName,{type:r.video.type||'video/webm'});
+
+/* ---------- kayıtlar ---------- */
+async function openRecords(){show('records');await renderRecs()}
+$('goRec').onclick=()=>{if(S.started)return toast('Önce kaydı bitir');openRecords()};
+$('rBack').onclick=()=>{show('study');updCount()};
+async function renderRecs(){
+ $('rt').textContent=S.model+' · Kayıtlar';
+ const recs=(await DB.byModel(S.model)).sort((a,b)=>a.date<b.date?1:-1);
+ const box=$('rlist');box.innerHTML='';
+ const unsent=recs.filter(r=>!r.sent&&r.video).length;
+ $('shareNew').textContent='Gönderilmemişleri paylaş (Excel + '+unsent+' video)';
+ if(!recs.length){box.innerHTML='<div class="mut">Henüz kayıt yok.</div>';return}
+ for(const r of recs){
+  const d=document.createElement('div');d.className='rec';
+  const h=document.createElement('div');h.className='h';
+  const a=document.createElement('span');a.textContent=r.op+' · Op'+r.operator;
+  const m=document.createElement('span');m.textContent=r.avg.toFixed(2)+' sn';h.append(a,m);
+  const s=document.createElement('div');s.className='s';
+  s.textContent=r.laps.length+' çevrim'+(r.mode==='batch'?' · toplu '+r.batch+' iş':'')+' · '+(r.video?Math.round(r.video.size/1048576*10)/10+' MB':'video yok')+(r.sent?' · gönderildi ✓':'');
+  if(r.sent)s.classList.add('ok');
+  const b=document.createElement('div');b.className='b';
+  const bs=document.createElement('button');bs.textContent='Videoyu paylaş';bs.disabled=!r.video;
+  bs.onclick=async()=>{if(await shareFiles([vfile(r)],r.fileName)){r.sent=true;await DB.put(r);renderRecs()}};
+  const bd=document.createElement('button');bd.className='danger';bd.textContent='Sil';
+  bd.onclick=async()=>{if(!confirm(r.op+' / Operatör '+r.operator+' silinsin mi?'))return;await DB.del(r.id);renderRecs()};
+  b.append(bs,bd);d.append(h,s,b);box.appendChild(d);
+ }
+}
+$('dlXl').onclick=async()=>{const recs=await DB.byModel(S.model);if(!recs.length)return toast('Kayıt yok');download(await buildXlsx(S.model))};
+$('shareXl').onclick=async()=>{const recs=await DB.byModel(S.model);if(!recs.length)return toast('Kayıt yok');await shareFiles([await buildXlsx(S.model)],S.model)};
+$('shareNew').onclick=async()=>{
+ const recs=(await DB.byModel(S.model)).filter(r=>!r.sent&&r.video);
+ if(!(await DB.count(S.model)))return toast('Kayıt yok');
+ const files=[await buildXlsx(S.model),...recs.map(vfile)];
+ if(await shareFiles(files,S.model)){for(const r of recs){r.sent=true;await DB.put(r)}renderRecs()}
+};
+
+/* ---------- başlat ---------- */
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+syncSet();ctlState();renderModels();
+</script>
+</body>
+</html>

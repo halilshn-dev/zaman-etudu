@@ -1,0 +1,7 @@
+ZAMAN ETÜDÜ - KURULUM (GitHub Pages)
+1) github.com'da ücretsiz hesap aç, "New repository" ile yeni bir depo oluştur (örn. zaman-etudu). Public olmalı.
+2) "Add file > Upload files" ile bu klasördeki TÜM dosyaları yükle (index.html, manifest.json, sw.js, xlsx.full.min.js, iki png).
+3) Settings > Pages > Source: "Deploy from a branch", Branch: main / (root) > Save.
+4) 1-2 dakika sonra adres hazır olur: https://KULLANICIADI.github.io/zaman-etudu/
+5) Android Chrome'da bu adresi aç > ⋮ menüsü > "Ana ekrana ekle / Uygulamayı yükle". Kamera iznini ver.
+Not: Depoda sadece uygulama kodu olur; modeller, videolar ve süreler telefonda kalır.
