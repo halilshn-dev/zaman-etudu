@@ -1,6 +1,6 @@
 ZAMAN ETÜDÜ - KURULUM (GitHub Pages)
 1) github.com'da ücretsiz hesap aç, "New repository" ile yeni bir depo oluştur (örn. zaman-etudu). Public olmalı.
-2) "Add file > Upload files" ile bu klasördeki TÜM dosyaları yükle (index.html, manifest.json, sw.js, xlsx.full.min.js, iki png).
+2) "Add file > Upload files" ile bu klasördeki TÜM dosyaları yükle (index.html, manifest.json, sw.js, exceljs.min.js, iki png).
 3) Settings > Pages > Source: "Deploy from a branch", Branch: main / (root) > Save.
 4) 1-2 dakika sonra adres hazır olur: https://KULLANICIADI.github.io/zaman-etudu/
 5) Android Chrome'da bu adresi aç > ⋮ menüsü > "Ana ekrana ekle / Uygulamayı yükle". Kamera iznini ver.
@@ -8,6 +8,7 @@ Not: Depoda sadece uygulama kodu olur; modeller, videolar ve süreler telefonda 
 
 GÜNCELLEME (mevcut depoya)
 1) GitHub'da depoyu aç > Add file > Upload files.
-2) Bu klasördeki index.html ve sw.js dosyalarını sürükle (aynı isimli dosyaların üzerine yazılır). Commit changes de.
-3) 1-2 dk sonra telefonda uygulamayı kapatıp aç. Eski görünüm kalırsa bir kez daha kapatıp aç.
-LOGO: Ana ekranda "Logo eklemek için dokun" alanına dokunup telefondaki logo dosyasını seç. Telefonda saklanır.
+2) Bu klasördeki index.html, sw.js ve exceljs.min.js dosyalarını sürükle (aynı isimlilerin üzerine yazılır). Commit changes de.
+3) İstersen depodaki eski xlsx.full.min.js dosyasını aç > sağ üstte ... > Delete file ile sil (artık kullanılmıyor).
+4) 1-2 dk sonra telefonda uygulamayı tamamen kapatıp aç. Eski görünüm kalırsa bir kez daha kapatıp aç.
+LOGO: Ana ekranda "Logo eklemek için dokun" alanına dokunup telefondaki logo dosyasını seç. Telefonda saklanır, Excel'in sol üst köşesine de eklenir.

@@ -133,6 +133,27 @@ h1{font-size:22px;margin:4px 0 6px}
   </div>
 </section>
 
+<!-- 2b. MODEL BİLGİSİ -->
+<section id="setup" class="screen">
+  <div class="bar">
+    <button id="sBack">←</button>
+    <div class="t" id="sTitle"></div>
+  </div>
+  <div class="pad" style="flex:1;display:grid;gap:12px;align-content:start">
+    <p class="mut" style="margin:0">Amaç: Excel başlığında model, alt üretici, bant ve model fotoğrafı yer alsın.</p>
+    <div><label class="mut" for="sSub">Alt üretici</label><input id="sSub" autocomplete="off" placeholder="Örn. ABC Tekstil"></div>
+    <div><label class="mut" for="sBand">Bant (varsa)</label><input id="sBand" autocomplete="off" placeholder="Örn. 3"></div>
+    <div>
+      <div class="mut" style="margin-bottom:6px">Model fotoğrafı</div>
+      <img id="sPhoto" alt="" style="display:none;width:100%;max-height:34dvh;object-fit:contain;border-radius:12px;background:#0b1220;margin-bottom:8px">
+      <button id="sShoot" class="blue" style="width:100%">Fotoğraf çek</button>
+      <input type="file" id="photoIn" accept="image/*" capture="environment" hidden>
+      <button id="sPhotoDel" class="danger" style="width:100%;margin-top:8px;display:none">Fotoğrafı kaldır</button>
+    </div>
+    <button id="sGo" class="primary" style="padding:16px">Devam</button>
+  </div>
+</section>
+
 <!-- 3. KAYITLAR -->
 <section id="records" class="screen">
   <div class="bar">
@@ -174,7 +195,7 @@ h1{font-size:22px;margin:4px 0 6px}
 </div></div>
 
 <div id="toast"></div>
-<script src="xlsx.full.min.js"></script>
+<script src="exceljs.min.js"></script>
 <script>
 'use strict';
 /* ---------- yardımcılar ---------- */
@@ -189,13 +210,17 @@ const r2=x=>Math.round(x*100)/100;
 
 /* ---------- depolama (IndexedDB) ---------- */
 const DB=(()=>{let db;
- const open=()=>new Promise((res,rej)=>{if(db)return res(db);const r=indexedDB.open('zamanetudu',1);
-  r.onupgradeneeded=()=>{const s=r.result.createObjectStore('records',{keyPath:'id',autoIncrement:true});s.createIndex('model','model')};
+ const open=()=>new Promise((res,rej)=>{if(db)return res(db);const r=indexedDB.open('zamanetudu',2);
+  r.onupgradeneeded=()=>{const d=r.result;
+   if(!d.objectStoreNames.contains('records')){const s=d.createObjectStore('records',{keyPath:'id',autoIncrement:true});s.createIndex('model','model')}
+   if(!d.objectStoreNames.contains('meta'))d.createObjectStore('meta',{keyPath:'model'})};
   r.onsuccess=()=>{db=r.result;res(db)};r.onerror=()=>rej(r.error)});
  const tx=async(mode,fn)=>{const d=await open();return new Promise((res,rej)=>{const t=d.transaction('records',mode);const rq=fn(t.objectStore('records'));t.oncomplete=()=>res(rq&&rq.result);t.onerror=()=>rej(t.error)})};
  return{add:r=>tx('readwrite',s=>s.add(r)),put:r=>tx('readwrite',s=>s.put(r)),del:id=>tx('readwrite',s=>s.delete(id)),
   byModel:m=>tx('readonly',s=>s.index('model').getAll(m)),
-  delModel:async m=>{const d=await open();return new Promise((res,rej)=>{const t=d.transaction('records','readwrite');const q=t.objectStore('records').index('model').openKeyCursor(IDBKeyRange.only(m));
+  getMeta:async m=>{const d=await open();return new Promise((res,rej)=>{const t=d.transaction('meta','readonly');const q=t.objectStore('meta').get(m);t.oncomplete=()=>res(q.result);t.onerror=()=>rej(t.error)})},
+  putMeta:async o=>{const d=await open();return new Promise((res,rej)=>{const t=d.transaction('meta','readwrite');t.objectStore('meta').put(o);t.oncomplete=()=>res();t.onerror=()=>rej(t.error)})},
+  delModel:async m=>{const d=await open();return new Promise((res,rej)=>{const t=d.transaction(['records','meta'],'readwrite');t.objectStore('meta').delete(m);const q=t.objectStore('records').index('model').openKeyCursor(IDBKeyRange.only(m));
    q.onsuccess=()=>{const c=q.result;if(c){t.objectStore('records').delete(c.primaryKey);c.continue()}};t.oncomplete=()=>res();t.onerror=()=>rej(t.error)})},count:m=>tx('readonly',s=>s.index('model').count(IDBKeyRange.only(m)))}})();
 const models={get(){try{return JSON.parse(localStorage.getItem('models')||'[]')}catch(e){return[]}},
  add(m){try{const a=models.get().filter(x=>x!==m);a.unshift(m);localStorage.setItem('models',JSON.stringify(a))}catch(e){}},
@@ -243,9 +268,33 @@ $('logoFile').onchange=e=>{
 $('mgo').onclick=()=>{const m=safe($('mname').value);if(!m)return toast('Model adı yaz');openModel(m)};
 $('mname').addEventListener('keydown',e=>{if(e.key==='Enter')$('mgo').click()});
 async function openModel(m){
- S.model=m;models.add(m);S.lastOp='';S.operator=1;resetTimer(true);
- $('mt').textContent=m;$('on').textContent=1;show('study');updCount();startCam();
+ S.model=m;models.add(m);S.lastOp='';S.operator=1;resetTimer(true);stopCam();
+ S.meta=(await DB.getMeta(m).catch(()=>null))||{model:m};
+ $('sTitle').textContent=m;$('sSub').value=S.meta.sub||'';$('sBand').value=S.meta.band||'';setPhotoUI(S.meta.photo);
+ show('setup');
 }
+function setPhotoUI(blob){
+ const im=$('sPhoto');if(im.dataset.u){URL.revokeObjectURL(im.dataset.u);im.dataset.u=''}
+ if(blob){const u=URL.createObjectURL(blob);im.dataset.u=u;im.src=u;im.style.display='block';$('sShoot').textContent='Fotoğrafı yeniden çek';$('sPhotoDel').style.display='block'}
+ else{im.style.display='none';$('sShoot').textContent='Fotoğraf çek';$('sPhotoDel').style.display='none'}
+}
+$('sShoot').onclick=()=>$('photoIn').click();
+$('photoIn').onchange=e=>{
+ const f=e.target.files[0];e.target.value='';if(!f)return;
+ const img=new Image(),u=URL.createObjectURL(f);
+ img.onload=()=>{const k=Math.min(1,900/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
+  c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);
+  c.toBlob(b=>{S.meta.photo=b;setPhotoUI(b)},'image/jpeg',0.82)};
+ img.onerror=()=>toast('Fotoğraf okunamadı');img.src=u;
+};
+$('sPhotoDel').onclick=()=>{delete S.meta.photo;setPhotoUI(null)};
+$('sBack').onclick=()=>{show('home');renderModels()};
+$('sGo').onclick=async()=>{
+ S.meta.model=S.model;S.meta.sub=$('sSub').value.trim();S.meta.band=$('sBand').value.trim();
+ try{await DB.putMeta(S.meta)}catch(e){toast('Bilgi kaydedilemedi')}
+ $('mt').textContent=S.model;$('on').textContent=S.operator;show('study');updCount();startCam();
+};
+$('mt').onclick=()=>{if(S.started)return toast('Önce kaydı bitir');openModel(S.model)};
 async function updCount(){$('rc').textContent=await DB.count(S.model).catch(()=>0)}
 $('back').onclick=()=>{if(S.started&&!confirm('Çalışan kayıt silinsin mi?'))return;resetTimer(true);stopCam();show('home');renderModels()};
 
@@ -387,29 +436,81 @@ $('redoOp').onclick=async()=>{
 };
 $('goRec2').onclick=()=>{$('doneM').classList.remove('on');openRecords()};
 
-/* ---------- Excel ---------- */
+/* ---------- Excel (örnek formata göre) ---------- */
+const DBL={style:'double'},BOX={top:DBL,left:DBL,bottom:DBL,right:DBL};
+const trU=x=>String(x).toLocaleUpperCase('tr-TR');
+const blobB64=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)});
+function fit(w,h,bw,bh){const k=Math.min(bw/w,bh/h);return{w:Math.round(w*k),h:Math.round(h*k)}}
+function imgSize(src){return new Promise(r=>{const i=new Image();i.onload=()=>r({w:i.width,h:i.height});i.onerror=()=>r({w:4,h:3});i.src=src})}
 async function buildXlsx(model){
  const recs=(await DB.byModel(model)).sort((a,b)=>a.date<b.date?-1:1);
- const maxN=Math.max(1,...recs.map(r=>r.laps.length));
- const head=['Model','Alt Operasyon','Operatör No','Mod','İş Adedi'];
- for(let i=1;i<=maxN;i++)head.push('Çevrim '+i+' (sn)');
- head.push('Çevrim Sayısı','Ortalama (sn)','Tarih');
- const rows=[head];
- for(const r of recs){
-  const row=[r.model,r.op,r.operator,r.mode==='batch'?'Toplu':'Çevrim',r.mode==='batch'?r.batch:''];
-  for(let i=0;i<maxN;i++)row.push(i<r.laps.length?r.laps[i]:'');
-  row.push(r.laps.length,r.avg,new Date(r.date).toLocaleString('tr-TR'));rows.push(row);
+ const meta=(await DB.getMeta(model).catch(()=>null))||{};
+ const N=Math.max(5,...recs.map(r=>r.laps.length));
+ const OC=4+N;                                  // ORT. sütunu (1 tabanlı)
+ const L=c=>{let s='';while(c>0){const m=(c-1)%26;s=String.fromCharCode(65+m)+s;c=Math.floor((c-1)/26)}return s};
+ const wb=new ExcelJS.Workbook();
+ const ws=wb.addWorksheet('Çevrim Süreleri',{views:[{showGridLines:false,zoomScale:85}],pageSetup:{paperSize:9,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0}});
+ ws.getColumn(1).width=9.3;ws.getColumn(2).width=18;ws.getColumn(3).width=54.5;
+ for(let c=4;c<OC;c++)ws.getColumn(c).width=13;
+ ws.getColumn(OC).width=22;
+ ws.getRow(1).height=45;ws.getRow(2).height=24;ws.getRow(3).height=24;ws.getRow(4).height=40.5;
+ const hf=(sz)=>({name:'Bodoni MT Black',bold:true,size:sz});
+ const cen={horizontal:'center',vertical:'middle'};
+ for(let r=1;r<=4;r++)for(let c=1;c<=OC;c++)ws.getCell(r,c).border=BOX;
+ ws.mergeCells('A1:B1');ws.mergeCells('C1:G1');ws.mergeCells(1,OC,3,OC);
+ const t=ws.getCell('C1');t.value='ZAMAN ETÜDÜ';t.font=hf(14);t.alignment=cen;
+ ws.mergeCells('A2:B2');ws.mergeCells('D2:E2');ws.mergeCells('F2:G2');
+ ws.mergeCells('A3:B3');ws.mergeCells('D3:E3');ws.mergeCells('F3:G3');
+ const lab=(a,v)=>{const c=ws.getCell(a);c.value=v;c.font=hf(13);c.alignment=cen};
+ const val=(a,v,left)=>{const c=ws.getCell(a);c.value=v;c.font={name:'Arial Tur',bold:true,size:12};c.alignment={horizontal:left?'left':'center',vertical:'middle',indent:left?1:0}};
+ lab('A2','MODEL ADI');lab('D2','BANT');lab('A3','ALT ÜRETİCİ');lab('D3','TARİH');
+ val('C2',model,true);val('C3',meta.sub||'',true);val('F2',meta.band||'');
+ val('F3',recs.length?new Date(recs[0].date).toLocaleDateString('tr-TR'):'');
+ ws.getCell('A4').value='M. NO';ws.getCell('B4').value='OPERATÖR';ws.getCell('C4').value='OPERASYON';
+ ws.mergeCells(4,4,4,OC-1);ws.getCell(4,4).value='ÖLÇÜMLER';ws.getCell(4,OC).value='ORT.';
+ for(let c=1;c<=OC;c++){const x=ws.getCell(4,c);x.font=hf(c<=3?12:10);x.alignment=cen}
+ // satırlar: operasyon sırasına göre grupla
+ const order=[];recs.forEach(r=>{if(!order.includes(r.op))order.push(r.op)});
+ const rows=[...recs].sort((a,b)=>order.indexOf(a.op)-order.indexOf(b.op)||a.operator-b.operator);
+ let r0=5;
+ rows.forEach((rec,i)=>{
+  const r=r0+i;ws.getRow(r).height=20.1;
+  const A=ws.getCell(r,1);A.value=order.indexOf(rec.op)+1;A.font={name:'Arial Tur',bold:true,size:12};A.alignment=cen;
+  const B=ws.getCell(r,2);B.value=rec.operator;B.font={name:'Arial Tur',bold:true,size:11};B.alignment=cen;
+  const C=ws.getCell(r,3);C.value=trU(rec.op);C.font={name:'Arial Tur',bold:true,size:11};C.alignment={horizontal:'left',vertical:'middle'};
+  for(let k=0;k<N;k++){const x=ws.getCell(r,4+k);if(k<rec.laps.length)x.value=rec.laps[k];x.font={name:'Arial Tur',bold:true,size:11};x.alignment=cen}
+  const O=ws.getCell(r,OC);O.value={formula:'AVERAGE(D'+r+':'+L(OC-1)+r+')',result:rec.avg};O.numFmt='#,##0.0';O.font={name:'Arial Tur',bold:true,size:12};O.alignment=cen;
+  for(let c=1;c<=OC;c++)ws.getCell(r,c).border=BOX;
+ });
+ const last=r0+rows.length-1;
+ // model süresi: operasyon başına operatör ortalamalarının ortalaması, toplam / 60
+ const byOp={};recs.forEach(r=>{(byOp[r.op]=byOp[r.op]||[]).push(r.avg)});
+ const ms=Object.values(byOp).reduce((a,v)=>a+avg(v),0)/60;
+ const sr=last+3;
+ ws.getCell(sr,OC-2).value='Model Süresi';ws.getCell(sr+1,OC-2).value='Verimlilik';
+ [sr,sr+1].forEach(r=>{const x=ws.getCell(r,OC-2);x.font={name:'Arial Tur',bold:true,size:12};x.alignment={horizontal:'right'}});
+ const m=ws.getCell(sr,OC);m.value={formula:'SUMPRODUCT('+L(OC)+r0+':'+L(OC)+last+'/COUNTIF(A'+r0+':A'+last+',A'+r0+':A'+last+'))/60',result:ms};m.numFmt='#,##0.00';
+ const v=ws.getCell(sr+1,OC);v.value={formula:'(1000*'+L(OC)+sr+')/(540*50)',result:(1000*ms)/(540*50)};v.numFmt='0.0%';
+ [m,v].forEach(x=>{x.font={name:'Arial Tur',bold:true,size:12};x.alignment=cen;x.border=BOX});
+ // görseller: model fotoğrafı (ORT. sütunu, 1-3. satır) ve kullanıcının logosu (A1:B1)
+ if(meta.photo){
+  const d=await blobB64(meta.photo),sz=await imgSize(d),f=fit(sz.w,sz.h,22*7+5-8,(45+24+24)*96/72-8);
+  const id=wb.addImage({base64:d,extension:'jpeg'});
+  ws.addImage(id,{tl:{col:OC-1+0.03,row:0.05},ext:{width:f.w,height:f.h},editAs:'oneCell'});
  }
- const ws=XLSX.utils.aoa_to_sheet(rows);
- ws['!cols']=[{wch:22},{wch:26},{wch:12},{wch:8},{wch:9},...Array(maxN).fill({wch:13}),{wch:13},{wch:14},{wch:18}];
- ws['!freeze']={xSplit:0,ySplit:1};
- // Özet: operasyon bazında operatörlerin ortalamalarının ortalaması
+ let logo=null;try{logo=localStorage.getItem('logo')}catch(e){}
+ if(logo){
+  const sz=await imgSize(logo),f=fit(sz.w,sz.h,(9.3+18)*7-10,45*96/72-8);
+  const id=wb.addImage({base64:logo,extension:'png'});
+  ws.addImage(id,{tl:{col:0.05,row:0.08},ext:{width:f.w,height:f.h},editAs:'oneCell'});
+ }
+ // özet sayfası
  const g={};recs.forEach(r=>{(g[r.op]=g[r.op]||[]).push(r.avg)});
- const sum=[['Alt Operasyon','Operatör Sayısı','Operatör Ortalamalarının Ortalaması (sn)']];
- Object.keys(g).forEach(o=>sum.push([o,g[o].length,r2(avg(g[o]))]));
- const ws2=XLSX.utils.aoa_to_sheet(sum);ws2['!cols']=[{wch:30},{wch:16},{wch:40}];
- const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Çevrim Süreleri');XLSX.utils.book_append_sheet(wb,ws2,'Özet');
- const buf=XLSX.write(wb,{type:'array',bookType:'xlsx'});
+ const w2=wb.addWorksheet('Özet');
+ w2.columns=[{width:34},{width:16},{width:42}];
+ w2.addRow(['Alt Operasyon','Operatör Sayısı','Operatör Ortalamalarının Ortalaması (sn)']).font={bold:true};
+ Object.keys(g).forEach(o=>w2.addRow([o,g[o].length,r2(avg(g[o]))]));
+ const buf=await wb.xlsx.writeBuffer();
  return new File([buf],safe(model)+'_Zaman_Etudu.xlsx',{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
 function download(f){const u=URL.createObjectURL(f);const a=document.createElement('a');a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)}
