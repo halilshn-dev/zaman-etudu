@@ -65,6 +65,16 @@ h1{font-size:22px;margin:4px 0 6px}
 .rec .b{display:flex;gap:8px}
 .rec .b button{padding:6px 12px;font-size:14px}
 .ok{color:var(--acc)}
+#logoBox{display:flex;align-items:center;justify-content:center;min-height:64px;margin-bottom:6px;border:1px dashed var(--line);border-radius:12px;cursor:pointer;background:#fff1}
+#logoBox.has{border:0;background:none;justify-content:flex-start}
+#logoImg{max-height:56px;max-width:70%;display:none;object-fit:contain}
+#logoBox.has #logoImg{display:block}
+#logoBox.has #logoTxt{display:none}
+.blogo{height:26px;max-width:90px;object-fit:contain;display:none}
+.mrow{display:flex;gap:8px;margin-bottom:8px}
+.mrow .mn{flex:1;text-align:left;background:var(--panel);border:1px solid var(--line);padding:14px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.mrow .mn small{color:var(--mut)}
+.mrow .del{padding:10px 14px}
 #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#000d;padding:10px 16px;border-radius:20px;font-size:14px;display:none;z-index:20;max-width:90%;text-align:center}
 </style>
 </head>
@@ -73,6 +83,8 @@ h1{font-size:22px;margin:4px 0 6px}
 <!-- 1. MODEL -->
 <section id="home" class="screen on">
   <div class="pad">
+    <div id="logoBox" title="Logo eklemek için dokun"><img id="logoImg" alt="Logo"><span id="logoTxt" class="mut">Logo eklemek için dokun</span></div>
+    <input type="file" id="logoFile" accept="image/*" hidden>
     <h1>Zaman Etüdü</h1>
     <p class="mut">Amaç: operasyon videosunu çekmek, çevrim sürelerini almak ve Excel'i aynı anda hazırlamak.</p>
     <label class="mut" for="mname" style="margin-top:14px;display:block">Model adı</label>
@@ -86,6 +98,7 @@ h1{font-size:22px;margin:4px 0 6px}
 <section id="study" class="screen">
   <div class="bar">
     <button id="back">←</button>
+    <img class="blogo" alt="">
     <div class="t" id="mt"></div>
     <button id="goRec">Kayıtlar <span id="rc">0</span></button>
   </div>
@@ -128,7 +141,8 @@ h1{font-size:22px;margin:4px 0 6px}
   </div>
   <div class="pad" style="flex:1">
     <div style="display:grid;gap:8px;margin-bottom:14px">
-      <button id="shareNew" class="primary">Gönderilmemişleri paylaş (Excel + videolar)</button>
+      <button id="dlZip" class="primary" style="padding:14px">Zip indir (Videolar + Excel)</button>
+      <button id="shareNew">Gönderilmemişleri paylaş (Excel + videolar)</button>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
         <button id="shareXl">Excel'i paylaş</button>
         <button id="dlXl">Excel'i indir</button>
@@ -146,7 +160,7 @@ h1{font-size:22px;margin:4px 0 6px}
     <input id="opName" list="opList" autocomplete="off" placeholder="Örn. Cep ağzı çevirme"><datalist id="opList"></datalist></div>
   <div><label for="opNo">Operatör no</label><input id="opNo" type="number" min="1" inputmode="numeric"></div>
   <button id="saveGo" class="primary" style="padding:16px">Kaydet</button>
-  <button id="saveDiscard" class="danger">Kaydetme, sil</button>
+  <button id="saveDiscard" class="danger">Kaydetme, bu operasyonu baştan al</button>
 </div></div>
 
 <!-- KAYDEDİLDİ -->
@@ -155,6 +169,7 @@ h1{font-size:22px;margin:4px 0 6px}
   <div class="mut" id="dSum"></div>
   <button id="sameOp" class="blue" style="padding:16px">Aynı operasyon, başka operatör</button>
   <button id="newOp" style="padding:16px">Yeni operasyon</button>
+  <button id="redoOp" class="danger">Bu operasyonu baştan al (kaydı sil)</button>
   <button id="goRec2">Kayıtlar ve paylaşım</button>
 </div></div>
 
@@ -179,9 +194,12 @@ const DB=(()=>{let db;
   r.onsuccess=()=>{db=r.result;res(db)};r.onerror=()=>rej(r.error)});
  const tx=async(mode,fn)=>{const d=await open();return new Promise((res,rej)=>{const t=d.transaction('records',mode);const rq=fn(t.objectStore('records'));t.oncomplete=()=>res(rq&&rq.result);t.onerror=()=>rej(t.error)})};
  return{add:r=>tx('readwrite',s=>s.add(r)),put:r=>tx('readwrite',s=>s.put(r)),del:id=>tx('readwrite',s=>s.delete(id)),
-  byModel:m=>tx('readonly',s=>s.index('model').getAll(m)),count:m=>tx('readonly',s=>s.index('model').count(IDBKeyRange.only(m)))}})();
+  byModel:m=>tx('readonly',s=>s.index('model').getAll(m)),
+  delModel:async m=>{const d=await open();return new Promise((res,rej)=>{const t=d.transaction('records','readwrite');const q=t.objectStore('records').index('model').openKeyCursor(IDBKeyRange.only(m));
+   q.onsuccess=()=>{const c=q.result;if(c){t.objectStore('records').delete(c.primaryKey);c.continue()}};t.oncomplete=()=>res();t.onerror=()=>rej(t.error)})},count:m=>tx('readonly',s=>s.index('model').count(IDBKeyRange.only(m)))}})();
 const models={get(){try{return JSON.parse(localStorage.getItem('models')||'[]')}catch(e){return[]}},
- add(m){try{const a=models.get().filter(x=>x!==m);a.unshift(m);localStorage.setItem('models',JSON.stringify(a))}catch(e){}}};
+ add(m){try{const a=models.get().filter(x=>x!==m);a.unshift(m);localStorage.setItem('models',JSON.stringify(a))}catch(e){}},
+ remove(m){try{localStorage.setItem('models',JSON.stringify(models.get().filter(x=>x!==m)))}catch(e){}}};
 
 /* ---------- durum ---------- */
 const S={model:null,mode:'cycle',batch:10,operator:1,lastOp:'',facing:'environment',stream:null,mr:null,chunks:[],mime:'',
@@ -191,10 +209,37 @@ const elapsed=()=>S.acc+(S.running?performance.now()-S.t0:0);
 /* ---------- model ekranı ---------- */
 async function renderModels(){
  const box=$('mlist');box.innerHTML='';const list=models.get();if(!list.length)return;
- const h=document.createElement('div');h.className='mut';h.textContent='Önceki modeller';box.appendChild(h);
- const c=document.createElement('div');c.className='chips';box.appendChild(c);
- for(const m of list){const n=await DB.count(m).catch(()=>0);const b=document.createElement('button');b.textContent=m+' ('+n+')';b.onclick=()=>openModel(m);c.appendChild(b)}
+ const h=document.createElement('div');h.className='mut';h.style.marginBottom='8px';h.textContent='Modeller';box.appendChild(h);
+ for(const m of list){
+  const n=await DB.count(m).catch(()=>0);
+  const row=document.createElement('div');row.className='mrow';
+  const b=document.createElement('button');b.className='mn';
+  const a=document.createElement('span');a.textContent=m;const c=document.createElement('small');c.textContent=n+' kayıt';b.append(a,c);b.onclick=()=>openModel(m);
+  const d=document.createElement('button');d.className='del danger';d.textContent='Sil';
+  d.onclick=async()=>{
+   if(!confirm('"'+m+'" modeli ve içindeki '+n+' kayıt (video + süreler) silinsin mi? Bu geri alınamaz.'))return;
+   await DB.delModel(m);models.remove(m);toast('Silindi');renderModels();
+  };
+  row.append(b,d);box.appendChild(row);
+ }
 }
+/* logo: kullanıcı kendi logosunu seçer, telefonda saklanır */
+function setLogo(src){
+ const has=!!src;$('logoBox').classList.toggle('has',has);if(has)$('logoImg').src=src;
+ document.querySelectorAll('.blogo').forEach(i=>{if(has){i.src=src;i.style.display='block'}else i.style.display='none'});
+}
+(function(){let v=null;try{v=localStorage.getItem('logo')}catch(e){}
+ if(v)return setLogo(v);
+ const t=new Image();t.onload=()=>setLogo('logo.png');t.src='logo.png';})();
+$('logoBox').onclick=()=>$('logoFile').click();
+$('logoFile').onchange=e=>{
+ const f=e.target.files[0];if(!f)return;
+ const img=new Image(),u=URL.createObjectURL(f);
+ img.onload=()=>{const k=Math.min(1,400/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
+  c.getContext('2d').drawImage(img,0,0,c.width,c.height);const d=c.toDataURL('image/png');URL.revokeObjectURL(u);
+  try{localStorage.setItem('logo',d)}catch(x){}setLogo(d);toast('Logo kaydedildi')};
+ img.onerror=()=>toast('Logo okunamadı');img.src=u;e.target.value='';
+};
 $('mgo').onclick=()=>{const m=safe($('mname').value);if(!m)return toast('Model adı yaz');openModel(m)};
 $('mname').addEventListener('keydown',e=>{if(e.key==='Enter')$('mgo').click()});
 async function openModel(m){
@@ -311,7 +356,11 @@ async function openSave(){
  $('opName').value=S.lastOp;$('opNo').value=S.operator;
  $('saveM').classList.add('on');setTimeout(()=>{if(!S.lastOp)$('opName').focus()},100);
 }
-$('saveDiscard').onclick=()=>{if(!confirm('Video ve süreler silinsin mi?'))return;S.pending=null;$('saveM').classList.remove('on');resetTimer(false)};
+$('saveDiscard').onclick=()=>{
+ if(!confirm('Bu çekim kaydedilmeden silinsin ve operasyon baştan alınsın mı?'))return;
+ const op=safe($('opName').value),no=Math.max(1,parseInt($('opNo').value)||1);
+ if(op)S.lastOp=op;S.operator=no;S.pending=null;$('saveM').classList.remove('on');resetTimer(false);toast('Baştan başlayabilirsin');
+};
 $('saveGo').onclick=async()=>{
  const op=safe($('opName').value),no=Math.max(1,parseInt($('opNo').value)||1);
  if(!op)return toast('Alt operasyon adını yaz');
@@ -322,7 +371,7 @@ $('saveGo').onclick=async()=>{
  while(recs.some(r=>r.fileName===name)){name=base+'_'+k+'.'+ext;k++}
  const rec={model:S.model,op,operator:no,mode:p.mode,batch:p.mode==='batch'?p.batch:1,raw:p.laps.map(sec),laps:v,avg:r2(avg(v)),
   date:new Date().toISOString(),fileName:name,video:p.blob,sent:false};
- try{await DB.add(rec)}catch(e){return toast('Kaydedilemedi: '+e.message)}
+ try{S.lastId=await DB.add(rec);S.lastNo=no}catch(e){return toast('Kaydedilemedi: '+e.message)}
  S.pending=null;S.lastOp=op;
  const sameOpRecs=recs.filter(r=>r.op===op).map(r=>r.operator).concat(no);S.nextOperator=Math.max(...sameOpRecs)+1;
  $('saveM').classList.remove('on');
@@ -331,6 +380,11 @@ $('saveGo').onclick=async()=>{
 };
 $('sameOp').onclick=()=>{S.operator=S.nextOperator||S.operator+1;$('doneM').classList.remove('on');syncSet()};
 $('newOp').onclick=()=>{S.lastOp='';S.operator=1;$('doneM').classList.remove('on');syncSet()};
+$('redoOp').onclick=async()=>{
+ if(!confirm('Az önce kaydedilen çekim silinsin ve aynı operasyon baştan alınsın mı?'))return;
+ if(S.lastId!=null)await DB.del(S.lastId);S.operator=S.lastNo||S.operator;S.lastId=null;
+ $('doneM').classList.remove('on');updCount();syncSet();toast('Silindi, baştan çekebilirsin');
+};
 $('goRec2').onclick=()=>{$('doneM').classList.remove('on');openRecords()};
 
 /* ---------- Excel ---------- */
@@ -366,6 +420,39 @@ async function shareFiles(files,title){
  files.forEach(download);return true;
 }
 const vfile=r=>new File([r.video],r.fileName,{type:r.video.type||'video/webm'});
+
+/* ---------- ZIP (Model/Videolar + Model/Excel) ---------- */
+const crcT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(u){let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=crcT[(c^u[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0}
+async function makeZip(entries){
+ const enc=new TextEncoder(),parts=[],central=[];let off=0,csz=0;
+ const d=new Date(),dt=(d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1),dd=((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate();
+ for(const e of entries){
+  const nm=enc.encode(e.name),crc=crc32(new Uint8Array(await e.blob.arrayBuffer())),sz=e.blob.size;
+  const lh=new DataView(new ArrayBuffer(30));
+  lh.setUint32(0,0x04034b50,true);lh.setUint16(4,20,true);lh.setUint16(6,0x0800,true);lh.setUint16(10,dt,true);lh.setUint16(12,dd,true);
+  lh.setUint32(14,crc,true);lh.setUint32(18,sz,true);lh.setUint32(22,sz,true);lh.setUint16(26,nm.length,true);
+  parts.push(lh.buffer,nm,e.blob);
+  const ch=new DataView(new ArrayBuffer(46));
+  ch.setUint32(0,0x02014b50,true);ch.setUint16(4,20,true);ch.setUint16(6,20,true);ch.setUint16(8,0x0800,true);ch.setUint16(12,dt,true);ch.setUint16(14,dd,true);
+  ch.setUint32(16,crc,true);ch.setUint32(20,sz,true);ch.setUint32(24,sz,true);ch.setUint16(28,nm.length,true);ch.setUint32(42,off,true);
+  central.push(ch.buffer,nm);csz+=46+nm.length;off+=30+nm.length+sz;
+ }
+ const end=new DataView(new ArrayBuffer(22));
+ end.setUint32(0,0x06054b50,true);end.setUint16(8,entries.length,true);end.setUint16(10,entries.length,true);end.setUint32(12,csz,true);end.setUint32(16,off,true);
+ return new Blob([...parts,...central,end.buffer],{type:'application/zip'});
+}
+async function buildZip(model){
+ const recs=await DB.byModel(model),mf=safe(model),entries=[];
+ entries.push({name:mf+'/Excel/'+safe(model)+'_Zaman_Etudu.xlsx',blob:await buildXlsx(model)});
+ recs.filter(r=>r.video).sort((a,b)=>a.date<b.date?-1:1).forEach(r=>entries.push({name:mf+'/Videolar/'+r.fileName,blob:r.video}));
+ return new File([await makeZip(entries)],mf+'.zip',{type:'application/zip'});
+}
+$('dlZip').onclick=async()=>{
+ if(!(await DB.count(S.model)))return toast('Kayıt yok');
+ toast('Zip hazırlanıyor, bekleyin…');
+ try{download(await buildZip(S.model));toast('Zip indiriliyor')}catch(e){toast('Zip hazırlanamadı: '+e.message)}
+};
 
 /* ---------- kayıtlar ---------- */
 async function openRecords(){show('records');await renderRecs()}

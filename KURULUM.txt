@@ -5,3 +5,9 @@ ZAMAN ETÜDÜ - KURULUM (GitHub Pages)
 4) 1-2 dakika sonra adres hazır olur: https://KULLANICIADI.github.io/zaman-etudu/
 5) Android Chrome'da bu adresi aç > ⋮ menüsü > "Ana ekrana ekle / Uygulamayı yükle". Kamera iznini ver.
 Not: Depoda sadece uygulama kodu olur; modeller, videolar ve süreler telefonda kalır.
+
+GÜNCELLEME (mevcut depoya)
+1) GitHub'da depoyu aç > Add file > Upload files.
+2) Bu klasördeki index.html ve sw.js dosyalarını sürükle (aynı isimli dosyaların üzerine yazılır). Commit changes de.
+3) 1-2 dk sonra telefonda uygulamayı kapatıp aç. Eski görünüm kalırsa bir kez daha kapatıp aç.
+LOGO: Ana ekranda "Logo eklemek için dokun" alanına dokunup telefondaki logo dosyasını seç. Telefonda saklanır.
