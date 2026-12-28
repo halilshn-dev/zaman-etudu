@@ -8,7 +8,8 @@ Not: Depoda sadece uygulama kodu olur; modeller, videolar ve süreler telefonda 
 
 GÜNCELLEME (mevcut depoya)
 1) GitHub'da depoyu aç > Add file > Upload files.
-2) Bu klasördeki index.html, sw.js ve exceljs.min.js dosyalarını sürükle (aynı isimlilerin üzerine yazılır). Commit changes de.
-3) İstersen depodaki eski xlsx.full.min.js dosyasını aç > sağ üstte ... > Delete file ile sil (artık kullanılmıyor).
-4) 1-2 dk sonra telefonda uygulamayı tamamen kapatıp aç. Eski görünüm kalırsa bir kez daha kapatıp aç.
-LOGO: Ana ekranda "Logo eklemek için dokun" alanına dokunup telefondaki logo dosyasını seç. Telefonda saklanır, Excel'in sol üst köşesine de eklenir.
+2) Bu klasördeki index.html dosyasını sürükle (aynı isimli dosyanın üzerine yazılır). Commit changes de.
+3) 1-2 dk sonra telefonda uygulamayı tamamen kapatıp aç. Eski görünüm kalırsa bir kez daha kapatıp aç.
+YENİ: Model bilgisi ekranı ana tedarikçi, alt tedarikçi, bant, çalışma süresi (dk), operasyon sayısı, operatör sayısı ve fotoğraf soruyor.
+Excel'deki Verimlilik = (Günlük Üretim Adedi x Model Süresi[dk]) / (Çalışma Süresi[dk] x Çalışan Makine Sayısı). Çalışma süresi boşsa 540 kullanılır. Model Süresi = operasyon sürelerinin toplamı (aynı operasyonu 2 operatör çektiyse ortalamalarının ortalaması).
+LOGO: Ana ekranda "Logo eklemek için dokun" alanına dokunup telefondaki logo dosyasını seç.
