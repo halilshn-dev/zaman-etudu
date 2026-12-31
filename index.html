@@ -129,6 +129,7 @@ select{font:inherit;color:var(--txt);background:#0b1220;border:1px solid var(--l
     <div class="seg" id="secSeg"><button data-s="Kesim">Kesim</button><button data-s="Dikim" class="on">Dikim</button><button data-s="ÜKP">ÜKP</button></div>
     <div class="seg" id="metSeg"><button data-t="manuel" class="on">Manuel</button><button data-t="makine">Makine</button></div>
     <select id="macSel" style="display:none;flex:1 1 100%"></select>
+    <div class="step" id="remaStep" style="display:none;gap:8px;flex:1 1 100%;justify-content:space-between"><b id="rn" style="min-width:0;font-size:16px">Remayöz 1</b><button id="rdone" class="blue">Bu remayözü bitir</button></div>
   </div>
   <div class="timer"><div id="tm">0:00.00</div><div id="lp">&nbsp;</div></div>
   <div id="laps"></div>
@@ -220,7 +221,7 @@ select{font:inherit;color:var(--txt);background:#0b1220;border:1px solid var(--l
    <div><label>Bölüm</label><select id="edSec" style="width:100%"><option>Kesim</option><option>Dikim</option><option>ÜKP</option></select></div>
    <div><label>Yöntem</label><select id="edMet" style="width:100%"><option value="manuel">Manuel</option><option value="makine">Makine</option></select></div>
   </div>
-  <select id="edMac" style="display:none;width:100%"></select>
+  <div style="display:none;gap:8px" id="edMacRow"><select id="edMac" style="flex:1"></select><input id="edMacNo" type="number" min="1" inputmode="numeric" placeholder="Remayöz no" style="width:130px;display:none"></div>
   <div class="mut" id="edInfo"></div>
   <div id="edLaps" style="display:grid;gap:6px"></div>
   <button id="edAdd">+ Çevrim ekle</button>
@@ -262,7 +263,7 @@ const models={get(){try{return JSON.parse(localStorage.getItem('models')||'[]')}
 
 /* ---------- durum ---------- */
 const S={model:null,mode:'cycle',batch:10,operator:1,lastOp:'',facing:'environment',stream:null,mr:null,chunks:[],mime:'',
- section:'Dikim',method:'manuel',machine:'',running:false,paused:false,started:false,t0:0,acc:0,lastLap:0,laps:[],raf:0,discard:false,pending:null,wl:null};
+ section:'Dikim',method:'manuel',machine:'',remaNo:1,running:false,paused:false,started:false,t0:0,acc:0,lastLap:0,laps:[],raf:0,discard:false,pending:null,wl:null};
 const elapsed=()=>S.acc+(S.running?performance.now()-S.t0:0);
 
 /* ---------- model ekranı ---------- */
@@ -326,7 +327,8 @@ $('sBack').onclick=()=>{show('home');renderModels()};
 $('sGo').onclick=async()=>{
  S.meta.model=S.model;S.meta.main=$('sMain').value.trim();S.meta.sub=$('sSub').value.trim();S.meta.work=parseInt($('sWork').value)||'';S.meta.ops=parseInt($('sOps').value)||'';S.meta.opr=parseInt($('sOpr').value)||'';S.meta.qty=parseInt($('sQty').value)||'';S.meta.band=$('sBand').value.trim();
  try{await DB.putMeta(S.meta)}catch(e){toast('Bilgi kaydedilemedi')}
- $('mt').textContent=S.model;$('on').textContent=S.operator;show('study');updCount();startCam();
+ try{const rc=await DB.byModel(S.model);S.remaNo=Math.max(1,...rc.map(r=>{const m=String(r.machine||'').match(/^rem\S*\s+(\d+)$/i);return m?+m[1]:1}))}catch(e){S.remaNo=1}
+ $('mt').textContent=S.model;$('on').textContent=S.operator;show('study');updCount();startCam();syncSel();
 };
 $('mt').onclick=()=>{if(S.started)return toast('Önce kaydı bitir');openModel(S.model)};
 async function updCount(){$('rc').textContent=await DB.count(S.model).catch(()=>0)}
@@ -368,9 +370,11 @@ function syncSel(){
  document.querySelectorAll('#secSeg button').forEach(b=>b.classList.toggle('on',b.dataset.s===S.section));
  document.querySelectorAll('#metSeg button').forEach(b=>b.classList.toggle('on',b.dataset.t===S.method));
  const ms=$('macSel');ms.style.display=S.method==='makine'?'block':'none';if(S.method==='makine')fillMacSel(ms,S.machine,'Makine seç');
+ $('remaStep').style.display=(S.method==='makine'&&isRema(S.machine))?'flex':'none';$('rn').textContent='Remayöz '+S.remaNo;
 }
 document.querySelectorAll('#secSeg button').forEach(b=>b.onclick=()=>{S.section=b.dataset.s;syncSel()});
 document.querySelectorAll('#metSeg button').forEach(b=>b.onclick=()=>{S.method=b.dataset.t;syncSel()});
+$('rdone').onclick=()=>{if(S.started)return toast('Önce kaydı bitir');S.remaNo=Math.min(99,S.remaNo+1);syncSel();toast('Remayöz '+S.remaNo+' başladı')};
 $('macSel').onchange=e=>{
  if(e.target.value==='__new'){const n=addMac(prompt('Makine adı'));S.machine=n;}else S.machine=e.target.value;
  syncSel();
@@ -443,7 +447,7 @@ $('finish').onclick=()=>{
  const done=new Promise(res=>{if(!mr||mr.state==='inactive')return res();mr.onstop=()=>res();try{mr.stop()}catch(e){res()}});
  done.then(()=>{
   const blob=S.chunks.length?new Blob(S.chunks,{type:(S.mime||'video/webm').split(';')[0]}):null;
-  S.pending={laps,mode,batch,blob,section:S.section,method:S.method,machine:S.method==='makine'?S.machine:''};openSave();
+  S.pending={laps,mode,batch,blob,section:S.section,method:S.method,machine:S.method==='makine'?(isRema(S.machine)?S.machine+' '+S.remaNo:S.machine):''};openSave();
  });
 };
 
@@ -553,8 +557,8 @@ async function buildXlsx(model){
  // makine tablosu (A:D değil, C:D)
  const sr=last+3,mc=macCounts(recs);
  const hc=ws.getCell(sr,3);hc.value='MAKİNE';const hd=ws.getCell(sr,4);hd.value='SAYI';
- [hc,hd].forEach(x=>{x.font=hf(11);x.alignment=cen;x.border=BOX});
- mc.forEach((o,i)=>{const r=sr+1+i;const a=ws.getCell(r,3),b=ws.getCell(r,4);a.value=trU(o.name);b.value=o.auto;
+ const he=ws.getCell(sr,5);he.value='SÜRE (sn)';[hc,hd,he].forEach(x=>{x.font=hf(11);x.alignment=cen;x.border=BOX});
+ mc.forEach((o,i)=>{const r=sr+1+i;const a=ws.getCell(r,3),b=ws.getCell(r,4);a.value=trU(o.name);b.value=o.auto;{const u=remaUnits(recs).find(x=>nk(x.name)===nk(o.name));if(u){const e=ws.getCell(r,5);e.value=r2(u.sec);e.numFmt='#,##0.0';e.font={name:'Arial Tur',bold:true,size:11};e.alignment=cen;e.border=BOX}}
   a.font=b.font={name:'Arial Tur',bold:true,size:11};a.alignment={horizontal:'left',vertical:'middle'};b.alignment=cen;a.border=b.border=BOX});
  const mt=sr+1+mc.length,mauto=mc.reduce((a,o)=>a+o.auto,0),mtot=meta.mxTotal>0?meta.mxTotal:mauto;
  const tl=ws.getCell(mt,3),tv=ws.getCell(mt,4);tl.value='ÇALIŞAN MAKİNE SAYISI'+(meta.mxTotal>0?' (elle)':'');
@@ -567,7 +571,7 @@ async function buildXlsx(model){
   ['Kesim Süresi (dk)',{formula:'SUMIF('+SEC+',"Kesim",'+OPR+')/60',result:secSum('Kesim')},'#,##0.00'],
   ['Dikim Süresi (dk)',{formula:'SUMIF('+SEC+',"Dikim",'+OPR+')/60',result:secSum('Dikim')},'#,##0.00'],
   ['ÜKP Süresi (dk)',{formula:'SUMIF('+SEC+',"ÜKP",'+OPR+')/60',result:secSum('ÜKP')},'#,##0.00'],
-  ['Remayöz Süresi (dk)',{formula:'SUMIF('+L(C4)+r0+':'+L(C4)+last+',"rema*",'+OPR+')/60',result:remaSec(recs)/60},'#,##0.00'],
+  ['Remayöz Süresi (dk)',{formula:'SUM(E'+(sr+1)+':E'+(sr+mc.length)+')/60',result:remaSec(recs)/60},'#,##0.00'],
   ['Model Süresi (dk)',{formula:'SUM('+OPR+')/60',result:ms},'#,##0.00'],
   ['Günlük Üretim Adedi',qty,'#,##0'],
   ['Çalışma Süresi (dk)',wk,'#,##0'],
@@ -650,15 +654,17 @@ function macCounts(recs){
  return[...m.values()];
 }
 function opTimes(recs){const g={};recs.forEach(r=>{const k=nk(r.op);(g[k]=g[k]||[]).push(r.avg)});return g}
-function remaSec(recs){ // remayöz üzerindeki operasyon sürelerinin toplamı (operasyon başına operatör ortalaması)
- const g={};recs.filter(r=>r.method==='makine'&&r.machine&&isRema(r.machine)).forEach(r=>{(g[nk(r.op)]=g[nk(r.op)]||[]).push(r.avg)});
- return Object.values(g).reduce((a,v)=>a+avg(v),0);
+function remaUnits(recs){ // her remayöz makinesi: üzerindeki operasyon sürelerinin toplamı
+ const u=new Map();
+ recs.filter(r=>r.method==='makine'&&r.machine&&isRema(r.machine)).forEach(r=>{const k=nk(r.machine);const o=u.get(k)||{name:r.machine,g:{}};(o.g[nk(r.op)]=o.g[nk(r.op)]||[]).push(r.avg);u.set(k,o)});
+ return[...u.values()].map(o=>({name:o.name,ops:Object.keys(o.g).length,sec:Object.values(o.g).reduce((a,v)=>a+avg(v),0)})).sort((x,y)=>x.name.localeCompare(y.name,'tr',{numeric:true}));
 }
+const remaSec=recs=>remaUnits(recs).reduce((a,o)=>a+o.sec,0);
 const macTotal=(recs,meta)=>meta.mxTotal>0?meta.mxTotal:macCounts(recs).reduce((a,o)=>a+o.auto,0);
 function renderMac(recs){
  const box=$('macBox');box.innerHTML='';
  const meta=S.meta=S.meta||{};
- const list=macCounts(recs),auto=list.reduce((a,o)=>a+o.auto,0),rs=remaSec(recs);
+ const list=macCounts(recs),auto=list.reduce((a,o)=>a+o.auto,0),ru=remaUnits(recs);
  const save=async()=>{try{await DB.putMeta(meta)}catch(e){toast('Kaydedilemedi')}};
  box.innerHTML='<b>Hesap bilgileri</b>'+
   '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'+
@@ -667,7 +673,7 @@ function renderMac(recs){
   '<div><label class="mut" style="font-size:12px">Çalışan makine sayısı (boş bırakırsan otomatik)</label><input id="mMac" type="number" inputmode="numeric" min="1"></div>'+
   '<div class="mut" style="font-size:13px" id="mInfo"></div>';
  $('mQty').value=meta.qty||'';$('mWork').value=meta.work||'';$('mMac').value=meta.mxTotal||'';$('mMac').placeholder='Otomatik: '+auto;
- $('mInfo').innerHTML=(list.length?list.map(o=>o.name+': <b>'+o.auto+'</b>'+(isRema(o.name)?' (tek makine, '+o.n+' kayıt)':'')).join(' · '):'Makine olarak çekilmiş kayıt yok')+(rs?'<br>Remayöz süresi (operasyonlar toplamı): <b>'+r2(rs)+' sn</b>':'');
+ $('mInfo').innerHTML=(list.length?list.map(o=>o.name+': <b>'+o.auto+'</b>'+(isRema(o.name)?' (tek makine, '+o.n+' kayıt)':'')).join(' · '):'Makine olarak çekilmiş kayıt yok')+ru.map(o=>'<br>'+o.name+' süresi ('+o.ops+' operasyon toplamı): <b>'+r2(o.sec)+' sn</b>').join('');
  $('mQty').onchange=()=>{meta.qty=parseInt($('mQty').value)||'';save()};
  $('mWork').onchange=()=>{meta.work=parseInt($('mWork').value)||'';save()};
  $('mMac').onchange=()=>{meta.mxTotal=parseInt($('mMac').value)||'';save()};
@@ -683,20 +689,21 @@ function lapRow(v){
 function openEdit(r){
  EDIT=r;$('edTitle').textContent=r.op+' · Op'+r.operator;
  $('edOp').value=r.op;$('edNo').value=r.operator;$('edSec').value=r.section||'Dikim';$('edMet').value=r.method||'manuel';
- fillMacSel($('edMac'),r.machine||'','Makine seç');$('edMac').style.display=$('edMet').value==='makine'?'block':'none';
+ {const m=String(r.machine||'').match(/^(.*?)\s+(\d+)$/);const base=m&&isRema(m[1])?m[1]:(r.machine||'');fillMacSel($('edMac'),base,'Makine seç');$('edMacNo').value=m&&isRema(m[1])?m[2]:'1';}edMacUI();
  $('edLaps').innerHTML='';r.laps.forEach(lapRow);
  $('edInfo').textContent=(r.mode==='batch'?'Toplu ('+r.batch+' iş) — süreler iş başına, sn':'Çevrim süreleri, sn');
  $('editM').classList.add('on');
 }
-$('edMet').onchange=()=>{$('edMac').style.display=$('edMet').value==='makine'?'block':'none'};
-$('edMac').onchange=e=>{if(e.target.value==='__new'){const n=addMac(prompt('Makine adı'));fillMacSel(e.target,n,'Makine seç')}};
+function edMacUI(){const mk=$('edMet').value==='makine';$('edMacRow').style.display=mk?'flex':'none';$('edMacNo').style.display=(mk&&isRema($('edMac').value))?'block':'none'}
+$('edMet').onchange=edMacUI;
+$('edMac').onchange=e=>{if(e.target.value==='__new'){const n=addMac(prompt('Makine adı'));fillMacSel(e.target,n,'Makine seç')}edMacUI()};
 $('edAdd').onclick=()=>lapRow('');
 $('edCancel').onclick=()=>{$('editM').classList.remove('on');EDIT=null};
 $('edSave').onclick=async()=>{
  const r=EDIT;if(!r)return;
  const laps=[...document.querySelectorAll('#edLaps .lapIn')].map(i=>parseFloat(String(i.value).replace(',','.'))).filter(x=>x>0);
  let op=safe($('edOp').value);if(!op)return toast('Operasyon adını yaz');if(!laps.length)return toast('En az bir çevrim süresi olmalı');
- const method=$('edMet').value,machine=method==='makine'?$('edMac').value:'';
+ const method=$('edMet').value;let machine=method==='makine'?$('edMac').value:'';if(machine&&isRema(machine))machine+=' '+Math.max(1,parseInt($('edMacNo').value)||1);
  if(method==='makine'&&(!machine||machine==='__new'))return toast('Makineyi seç');
  const all=await DB.byModel(S.model);const ex=all.find(x=>x.id!==r.id&&nk(x.op)===nk(op));if(ex)op=ex.op;
  r.op=op;r.operator=Math.max(1,parseInt($('edNo').value)||1);r.section=$('edSec').value;r.method=method;r.machine=machine;
