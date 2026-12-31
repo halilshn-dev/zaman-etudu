@@ -29,16 +29,16 @@ h1{font-size:22px;margin:4px 0 6px}
 .blue{background:var(--acc2);color:#fff;font-weight:700}
 .danger{background:#3b1d1d;color:#fca5a5}
 /* study */
-#vidwrap{position:relative;flex:0 0 36%;background:#000;min-height:0}
+#vidwrap{position:relative;flex:0 0 20%;background:#000;min-height:0}
 #cam{width:100%;height:100%;object-fit:cover;display:block}
 #rec{position:absolute;top:8px;left:8px;background:#000a;border-radius:20px;padding:4px 10px;font-size:13px;display:none;align-items:center;gap:6px}
 #rec i{width:10px;height:10px;border-radius:50%;background:var(--bad);animation:bl 1s infinite}
 @keyframes bl{50%{opacity:.2}}
 #flip{position:absolute;top:8px;right:8px;background:#000a;padding:6px 10px;font-size:13px}
 #camerr{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:20px;color:#fca5a5;background:#000}
-.set{display:flex;gap:8px;align-items:center;padding:8px 10px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.set{display:flex;gap:6px;align-items:center;padding:5px 10px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
 .seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.seg button{border-radius:0;background:transparent;padding:8px 12px;font-size:14px}
+.seg button{border-radius:0;background:transparent;padding:6px 11px;font-size:14px}
 .seg button.on{background:var(--acc2);color:#fff;font-weight:700}
 select{font:inherit;color:var(--txt);background:#0b1220;border:1px solid var(--line);border-radius:10px;padding:9px 10px;min-width:0}
 .mac{background:var(--panel);border-radius:12px;padding:10px 12px;margin-bottom:12px;display:grid;gap:8px}
@@ -49,13 +49,13 @@ select{font:inherit;color:var(--txt);background:#0b1220;border:1px solid var(--l
 .step button{padding:4px 12px;font-size:18px;line-height:1.2}
 .step b{min-width:26px;text-align:center;font-size:17px}
 .timer{text-align:center;padding:6px 0 0}
-#tm{font-variant-numeric:tabular-nums;font-size:52px;font-weight:800;letter-spacing:1px;line-height:1.1}
+#tm{font-variant-numeric:tabular-nums;font-size:44px;font-weight:800;letter-spacing:1px;line-height:1.1}
 #lp{color:var(--mut);font-size:15px;font-variant-numeric:tabular-nums}
-#laps{flex:1;overflow:auto;padding:4px 12px;min-height:0}
+#laps{flex:1 1 auto;overflow:auto;padding:4px 12px;min-height:96px}
 .lap{display:flex;justify-content:space-between;padding:7px 4px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
 .lap span:first-child{color:var(--mut)}
-.ctl{padding:8px 10px 10px;display:grid;gap:8px}
-#big{font-size:26px;padding:20px;border-radius:16px}
+.ctl{padding:6px 10px 8px;display:grid;gap:6px}
+#big{font-size:24px;padding:14px;border-radius:16px}
 .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
 /* modal */
 .modal{position:fixed;inset:0;background:#000b;display:none;align-items:flex-end;z-index:10}
@@ -209,6 +209,7 @@ select{font:inherit;color:var(--txt);background:#0b1220;border:1px solid var(--l
   <div class="mut" id="dSum"></div>
   <button id="sameOp" class="blue" style="padding:16px">Aynı operasyon, başka operatör</button>
   <button id="newOp" style="padding:16px">Yeni operasyon</button>
+  <button id="nextRema" class="blue" style="padding:16px;display:none"></button>
   <button id="redoOp" class="danger">Bu operasyonu baştan al (kaydı sil)</button>
   <button id="goRec2">Kayıtlar ve paylaşım</button>
 </div></div>
@@ -482,9 +483,14 @@ $('saveGo').onclick=async()=>{
  const sameOpRecs=recs.filter(r=>nk(r.op)===nk(op)).map(r=>r.operator).concat(no);S.nextOperator=Math.max(...sameOpRecs)+1;
  $('saveM').classList.remove('on');
  $('dSum').textContent=op+' · Operatör '+no+' · Ort. '+rec.avg.toFixed(2)+' sn'+(p.blob?'':' (video yok)');
+ const rm=rec.method==='makine'&&isRema(rec.machine||'');
+ $('sameOp').style.display=rm?'none':'block';$('nextRema').style.display=rm?'block':'none';
+ $('newOp').textContent=rm?'Bu remayöze başka operasyon ekle':'Yeni operasyon';
+ if(rm)$('nextRema').textContent='Bu remayözü bitir → Remayöz '+(S.remaNo+1)+'\'e geç';
  $('doneM').classList.add('on');resetTimer(false);updCount();
 };
 $('sameOp').onclick=()=>{S.operator=S.nextOperator||S.operator+1;$('doneM').classList.remove('on');syncSet()};
+$('nextRema').onclick=()=>{S.remaNo=Math.min(99,S.remaNo+1);S.lastOp='';S.operator=1;$('doneM').classList.remove('on');syncSel();syncSet();toast('Remayöz '+S.remaNo+' başladı')};
 $('newOp').onclick=()=>{S.lastOp='';S.operator=1;$('doneM').classList.remove('on');syncSet()};
 $('redoOp').onclick=async()=>{
  if(!confirm('Az önce kaydedilen çekim silinsin ve aynı operasyon baştan alınsın mı?'))return;
